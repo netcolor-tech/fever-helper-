@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta name="description" content="退燒藥安全助手"><title>退燒藥安全助手</title>
+<style>
+body{font-family:Arial,sans-serif;text-align:center;background:#f4f7f6;padding:10px;color:#333;margin:0;}
+.box{max-width:400px;margin:5px auto;background:#fff;padding:15px;border-radius:15px;box-shadow:0 4px 10px rgba(0,0,0,0.1);box-sizing:border-box;}
+h2{color:#2c3e50;margin:5px 0;font-size:20px;}
+.sub{color:#7f8c8d;font-size:13px;margin-bottom:10px;}
+.card{background:#edf2f7;padding:12px;border-radius:10px;margin-top:10px;text-align:left;}
+.title{font-weight:bold;margin-bottom:5px;border-bottom:1px solid #cbd5e0;padding-bottom:3px;font-size:14px;display:flex;justify-content:space-between;align-items:center;}
+.btn-g{display:flex;justify-content:space-between;margin:10px 0;gap:5px;}
+button{border:none;color:#fff;padding:10px 5px;font-size:13px;font-weight:bold;border-radius:20px;cursor:pointer;flex:1;}
+.btn-a{background:#3498db;}.btn-b{background:#e74c3c;}.btn-c{background:#9b59b6;}
+.btn-s{background:#95a5a6;padding:2px 8px;font-size:11px;border-radius:4px;width:auto;}
+.item{font-size:13px;margin:4px 0;line-height:1.4;}
+.alert{color:#e74c3c;font-weight:bold;}
+.safe{color:#2ecc71;font-weight:bold;}
+.h-item{background:#fff;padding:8px;border-radius:6px;margin-top:8px;border-left:4px solid #cbd5e0;font-size:13px;text-align:left;}
+.h-head{font-weight:bold;display:flex;justify-content:space-between;color:#2c3e50;}
+.h-time{color:#7f8c8d;font-size:12px;margin:2px 0;}
+.h-btng{margin-top:5px;display:flex;gap:10px;}
+.h-btn{background:none;color:#3498db;padding:0;font-size:12px;font-weight:normal;text-decoration:underline;cursor:pointer;text-align:left;width:auto;}
+.h-btn.del{color:#e74c3c;}
+.input-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13px;}
+.input-row input{padding:4px;border:1px solid #cbd5e0;border-radius:4px;font-size:13px;width:60%;}
+.note{background:#fff3cd;border-left:5px solid #ffc107;color:#856404;padding:8px;border-radius:5px;margin-top:12px;text-align:left;font-size:12px;line-height:1.4;}
+footer{margin-top:15px;font-size:11px;color:#95a5a6;}
+</style></head><body>
+<div class="box">
+  <h2>🌡️ 退燒藥安全助手</h2>
+  <div class="sub">同藥隔4小時 / 異藥隔2小時</div>
+  <div class="card" style="background:#fff3cd;"><div class="title">📌 當前綜合判定：</div><div id="status-text" class="item">載入中...</div></div>
+  <div class="card" style="background:#f7fafc;"><div class="title">✍️ 輸入資料 (選填)：</div>
+    <div class="input-row"><label>⏰ 用藥時間：</label><input type="datetime-local" id="m-time"></div>
+    <div class="input-row"><label>🌡️ 當前體溫：</label><input type="number" id="m-temp" step="0.1" placeholder="例如: 38.5"></div>
+  </div>
+  <div class="btn-g">
+    <button class="btn-a" onclick="addLog('Antiphen(吃)')">+ Antiphen</button>
+    <button class="btn-b" onclick="addLog('Idofen(吃)')">+ Idofen</button>
+    <button class="btn-c" onclick="addLog('栓劑(塞)')">+ 栓劑</button>
+  </div>
+  <div class="card"><div class="title"><span>📝 歷史紀錄：</span><button class="btn-s" onclick="clearAll()">全部清除</button></div><div id="h-list">暫無紀錄</div></div>
+  <div class="note"><strong>⚠️ 備註：</strong>常規藥物(如抗生素、感冒藥)不適用此系統。請遵照醫囑。</div>
+  <footer>版權歸 臺北市立聯合醫院 婦幼院區 所有</footer>
+</div>
+<script>
+window.onload=function(){resetTime();render();};
+function resetTime(){const n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());document.getElementById('m-time').value=n.toISOString().slice(0,16);}
+function formatT(ts){const d=new Date(ts);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+function formatD(ts){const d=new Date(ts);return (d.getMonth()+1)+'/'+d.getDate();}
+function addLog(name){
+  const tVal=document.getElementById('m-time').value;
+  const temp=document.getElementById('m-temp').value;
+  if(!tVal){alert('請選擇時間');return;}
+  const ts=new Date(tVal).getTime();
+  let list=JSON.parse(localStorage.getItem('fLogs'))||[];
+  if(list.length>0){
+    const last=list[0];const diff=(ts-last.ts)/(1000*60);
+    if(last.name===name&&diff>=0&&diff<240&&!confirm(`⚠️ 相同藥未滿4小時，確認要記錄嗎？`))return;
+    if(last.name!==name&&diff>=0&&diff<120&&!confirm(`⚠️ 不同藥未滿2小時，確認要記錄嗎？`))return;
+  }
+  list.unshift({id:Date.now(),name:name,ts:ts,temp:temp});
+  localStorage.setItem('fLogs',JSON.stringify(list));
+  document.getElementById('m-temp').value='';resetTime();render();
+}
+function render(){
+  const list=JSON.parse(localStorage.getItem('fLogs'))||[];
+  const sBox=document.getElementById('status-text');
+  const hBox=document.getElementById('h-list');
+  if(list.length===0){
+    sBox.innerHTML='<span class="safe">✅ 目前無用藥紀錄，所有藥物皆可安全使用。</span>';
+    hBox.innerText='暫無歷史紀錄';return;
+  }
+  const last=list[0];const nowTs=Date.now();
+  const nextSame=last.ts+4*60*60*1000;const nextDiff=last.ts+2*60*60*1000;
+  let statusHtml='';
+  if(nowTs<nextDiff){
+    statusHtml=`<span class="alert">🚨 目前屬於安全間隔時間內！</span><br><span class="alert">❌ 所有退燒藥皆暫時無法使用。</span><br>⏳ 改用其他藥需等到：${formatT(nextDiff)}<br>⏳ 再次使用 ${last.name} 需等到：${formatT(nextSame)}`;
+  }else if(nowTs<nextSame){
+    statusHtml=`<span class="safe">✅ 異藥間隔已滿 2 小時。</span><br><span class="safe">🔀 可改用其他種類退燒藥。</span><br>⏳ 再次使用 ${last.name} 需等到：${formatT(nextSame)}`;
+  }else{
+    statusHtml='<span class="safe">✅ 間隔時間皆已達安全標準，所有藥物均可使用。</span>';
+  }
+  sBox.innerHTML=statusHtml;
+  hBox.innerHTML=list.map((item,idx)=>{
+    const sTime=item.ts+4*60*60*1000;const dTime=item.ts+2*60*60*1000;
+    const tStr=item.temp?` (${item.temp}°C)`:'';
+    return `<div class="h-item">
+      <div class="h-head"><span>💊 ${item.name}${tStr}</span></div>
+      <div class="h-time">⏱️ ${formatD(item.ts)} ${formatT(item.ts)}</div>
+      <div class="item">🛑 再使用同款：${formatT(sTime)} 後</div>
+      <div class="item">🔄 改用其他藥：${formatT(dTime)} 後</div>
+      <div class="h-btng">
+        <button class="h-btn" onclick="editT(${item.id})">✏️ 改時間</button>
+        <button class="h-btn del" onclick="delLog(${item.id})">🗑️ 刪除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function delLog(id){if(confirm('確認刪除此紀錄？')){let list=JSON.parse(localStorage.getItem('fLogs'))||[];list=list.filter(i=>i.id!==id);localStorage.setItem('fLogs',JSON.stringify(list));render();}}
+function editT(id){
+  let list=JSON.parse(localStorage.getItem('fLogs'))||[];const item=list.find(i=>i.id===id);
+  if(!item)return;
+  const d=new Date(item.ts);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
+  const newT=prompt('請修改用藥日期與時間：',d.toISOString().slice(0,16));
+  if(newT){item.ts=new Date(newT).getTime();list.sort((a,b)=>b.ts-a.ts);localStorage.setItem('fLogs',JSON.stringify(list));render();}
+}
+function clearAll(){if(confirm('確定清除所有歷史紀錄？')){localStorage.removeItem('fLogs');render();}}
+</script></body></html>
